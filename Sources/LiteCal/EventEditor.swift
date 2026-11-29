@@ -9,6 +9,11 @@ final class EventEditor: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     var onDelete: (() -> Void)?
     let titleField = NSTextField()
     let recurrenceButton = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let calendarSelector = NSSegmentedControl(labels: ["公历", "农历"], trackingMode: .selectOne, target: nil, action: nil)
+    private var frequency: RepeatFrequency { RepeatFrequency.allCases[recurrenceButton.indexOfSelectedItem] }
+    private var recurrenceCalendar: RecurrenceCalendar {
+        frequency.supportsLunar && calendarSelector.selectedSegment == 1 ? .lunar : .gregorian
+    }
     private let recurrenceNote = Theme.label("", size: 11, color: Theme.muted)
     private let errorLabel = Theme.label("", size: 11, color: .systemRed)
     private var saveButton: NSButton!
@@ -70,8 +75,14 @@ final class EventEditor: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         recurrenceButton.setAccessibilityLabel("重复频率")
         recurrenceButton.target = self; recurrenceButton.action = #selector(recurrenceChanged)
         view.addSubview(recurrenceButton)
+        calendarSelector.frame = NSRect(x: 198, y: 208, width: 128, height: 38)
+        calendarSelector.controlSize = .large
+        calendarSelector.segmentDistribution = .fillEqually
+        calendarSelector.selectedSegment = event?.recurrenceCalendar == .lunar ? 1 : 0
+        calendarSelector.setAccessibilityLabel("重复日期依据")
+        calendarSelector.target = self; calendarSelector.action = #selector(recurrenceChanged)
+        view.addSubview(calendarSelector)
         recurrenceNote.frame = NSRect(x: 18, y: 253, width: 308, height: 20); view.addSubview(recurrenceNote)
-        recurrenceChanged()
         refreshDates()
         errorLabel.frame = NSRect(x: 18, y: 278, width: 308, height: 32)
         errorLabel.maximumNumberOfLines = 2; errorLabel.lineBreakMode = .byWordWrapping; view.addSubview(errorLabel)
@@ -128,7 +139,14 @@ final class EventEditor: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         window.displayIfNeeded()
     }
     @objc func recurrenceChanged() {
-        let frequency = RepeatFrequency.allCases[recurrenceButton.indexOfSelectedItem]
+        calendarSelector.isHidden = !frequency.supportsLunar
+        recurrenceButton.frame.size.width = frequency.supportsLunar ? 122 : 258
+        if !frequency.supportsLunar { calendarSelector.selectedSegment = 0 }
+        if recurrenceCalendar == .lunar {
+            let date = LunarCalendar.recurrenceDate(for: startDate, includeMonth: frequency == .yearly)
+            recurrenceNote.stringValue = "\(frequency.title)农历\(date)重复 · 编辑、拖动、删除作用于整组"
+            return
+        }
         recurrenceNote.stringValue = frequency == .none && (event?.recurrence ?? .none) != .none ? "保存将更新整组日程，并停止后续重复" :
             (frequency == .none ? "" : "从开始日期重复；编辑、拖动、删除作用于整组")
     }
@@ -137,6 +155,7 @@ final class EventEditor: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             button?.title = "  \(day.year)年\(day.month)月\(day.day)日"
             button?.setAccessibilityLabel("\(label)，\(day.description)")
         }
+        recurrenceChanged()
     }
     private func chooseDate(start: Bool) {
         if let current = dateSelector {
@@ -175,7 +194,11 @@ final class EventEditor: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     @objc func save() {
         guard window.attachedSheet == nil, !finished else { return }
         window.makeFirstResponder(nil)
-        do { try store.save(id: event?.id, title: titleField.stringValue, startDate: startDate, endDate: endDate, recurrence: RepeatFrequency.allCases[recurrenceButton.indexOfSelectedItem]); finish() }
+        do {
+            try store.save(id: event?.id, title: titleField.stringValue, startDate: startDate, endDate: endDate,
+                           recurrence: frequency, recurrenceCalendar: recurrenceCalendar)
+            finish()
+        }
         catch { errorLabel.stringValue = error.localizedDescription; NSLog("LiteCal save error: %@", error.localizedDescription) }
     }
     @objc func cancel() { guard window.attachedSheet == nil else { return }; if let dateSelector { dateSelector.close(); return }; finish() }

@@ -6,7 +6,7 @@
 
 A native floating calendar for macOS. Hover to see your week or month, capture a plan, and return to work. Local storage, no account, fully offline.
 
-[下载 / Download 1.2.8](https://github.com/victor-zhang-2026/LiteCal/releases/download/v1.2.8/LiteCal-1.2.8-macOS-arm64.zip) · [发布说明 / Release notes](https://github.com/victor-zhang-2026/LiteCal/releases/tag/v1.2.8) · [反馈 / Issues](https://github.com/victor-zhang-2026/LiteCal/issues)
+[下载 / Download 1.2.9](https://github.com/victor-zhang-2026/LiteCal/releases/download/v1.2.9/LiteCal-1.2.9-macOS-arm64.zip) · [发布说明 / Release notes](https://github.com/victor-zhang-2026/LiteCal/releases/tag/v1.2.9) · [反馈 / Issues](https://github.com/victor-zhang-2026/LiteCal/issues)
 
 ![LiteCal 整月日历，使用虚构演示事项](docs/images/calendar.png)
 
@@ -18,7 +18,7 @@ A native floating calendar for macOS. Hover to see your week or month, capture a
 - **纵向周历**：周一至周日七行展示星期、日期与农历、当天所有事项；行高随事项数量调整，内容过高时内部滚动。点击周标题按整周选择，记住上次选择。
 - **月／周切换**：点击「月」或「周」，或按住在两者之间拖动；选中块先滑动，再切换日历内容。
 - **快速记录**：双击空白日期新增，或拖过几天创建连续事项；单击已有事项编辑，右键编辑或确认删除。
-- **固定重复**：不重复、每天、每周、每月、每年；新增与编辑使用同一组选项。
+- **固定重复**：不重复、每天、每周、每月、每年；每月和每年可选公历（默认）或农历。
 - **连续多日**：横条跨日期显示，跨周分段；拖动整段平移，持续天数保持不变。
 - **轻松定位**：左右方向键按当前模式切月或切周；月视图点击年月快速跳转，周视图点击含年份的标题按整周跳转；「今天」返回当前月或今天所在周。
 - **自然聚焦**：已结束事项自动变浅，今天与未来事项保持清晰；历史事项仍可操作。
@@ -31,7 +31,7 @@ Hover to open; click to keep the calendar visible until you click elsewhere. The
 
 ## 安装 / Install
 
-1. 下载上方的 `LiteCal-1.2.8-macOS-arm64.zip`，解压并将 `LiteCal.app` 拖入「应用程序」。GitHub 的 `Source code` 为源码，不是安装包。
+1. 下载上方的 `LiteCal-1.2.9-macOS-arm64.zip`，解压并将 `LiteCal.app` 拖入「应用程序」。GitHub 的 `Source code` 为源码，不是安装包。
 2. 如已有 LiteCal 在运行，先右键悬浮球退出，再打开新版。日程文件会继续保留。
 3. 当前版本使用 ad-hoc 本地签名，未经过 Developer ID 签名或 Apple 公证。确认来自本仓库并核对 Release 的 `SHA256SUMS` 后，如被系统拦截，按 [Apple 安装说明](https://support.apple.com/en-us/102445)在「系统设置 → 隐私与安全性」中选择「仍要打开」。
 
@@ -51,7 +51,7 @@ Deployment target: macOS 13+. Tested on Apple silicon / macOS 27.0.1. Older syst
 | 双击空白日期 / 拖选日期范围 | 新增单日 / 多日事项 |
 | 单击事项 / 右键事项 | 编辑 / 编辑或确认删除 |
 | 拖动事项 | 移动日期，多日事项保持持续天数 |
-| 选择重复频率 | 不重复、每天、每周、每月、每年 |
+| 选择重复频率 | 不重复、每天、每周、每月、每年。选每月或每年后可切换公历／农历 |
 | 点击起止日期 | 紧凑日期网格；点选对应端点或拖选整段范围 |
 | ← / →、点击年月、「今天」 | 按模式切月 / 周；月视图年月跳转；返回今天所在月 / 周 |
 | Enter / Esc | 保存 / 取消当前选择或编辑 |
@@ -61,15 +61,17 @@ Deployment target: macOS 13+. Tested on Apple silicon / macOS 27.0.1. Older syst
 
 Drag targets must be visible in the current grid. Use the date fields to reach other months. LiteCal currently focuses on day-based plans, without times, reminders, custom repeat rules, categories, sync, or external calendar integration.
 
-重复从开始日期起持续生效，每周固定相隔七天。每月按开始日的日号、每年按开始日的月日重复；目标月份没有对应日期时使用月末，之后仍按最初日期计算。例如 1 月 31 日按月重复会落在 2 月末、3 月 31 日。跨日事项保留持续天数。
+重复从开始日期起持续生效，每周固定相隔七天。公历每月按起始日号、每年按起始月日重复。目标月份缺少对应日期时取月末，后续仍按起始日计算。例如 1 月 31 日按月重复会落在 2 月末、3 月 31 日。跨日事项保留持续天数。
+
+选择「农历」后，编辑器会把开始日期换算为农历。每月按农历日重复，每年按农历月和日重复。例如，每年农历六月初五在普通六月和闰六月各出现一次，起始日在闰六月也适用。农历三十遇到小月就跳过。
 
 编辑和删除作用于整组；拖动按相同天数移动整组的首次起止日，再按频率重新计算（月末结果可能随新起始日改变）。改为「不重复」后只保留首次事项。当前仅提供这四种固定频率，持续重复；没有自定义间隔、结束次数或单次例外。
 
-Repeats start at the original start date. Monthly/yearly repeats clamp to the last day when needed, without drifting the original anchor. Edit/delete affect the entire series. Dragging shifts the original range by the day delta, then recalculates the series. Choosing no repeat keeps only the original event. No custom intervals, end conditions, or single-occurrence exceptions are provided.
+Repeats start at the original start date. Gregorian monthly and yearly repeats clamp to the last day when needed, without drifting the original anchor. For monthly and yearly repeats, choose the Chinese lunar calendar to use the lunar date of the series start. Both regular and leap months with the same number qualify, and months missing the chosen day are skipped. Edit/delete affect the entire series. Dragging shifts the original range by the day delta, then recalculates the series. Choosing no repeat keeps only the original event. No custom intervals, end conditions, or single-occurrence exceptions are provided.
 
 ## 数据 / Data
 
-日程及备份位于 `~/Library/Application Support/LiteCal/`，主文件为 `events.json`。日期使用 `YYYY-MM-DD` 的日历日语义；旧数据在保留原始备份后自动升级到 schema 3；原有事项默认不重复。应用替换不会删除日程。
+日程及备份位于 `~/Library/Application Support/LiteCal/`，主文件为 `events.json`。日期使用 `YYYY-MM-DD` 的日历日语义；旧数据在保留原始备份后自动升级到 schema 3；缺少重复频率的旧事项默认不重复，已有重复事项缺少历法字段时按公历读取。应用替换不会删除日程。
 
 Events and backups live in `~/Library/Application Support/LiteCal/`. Storage is local, unencrypted JSON. There is no automatic cloud backup. See [Data and privacy](docs/privacy.md).
 
@@ -93,7 +95,7 @@ If several SDKs are installed, set `LITECAL_MACOS_SDK` to one compatible with yo
 ./scripts/test-week.sh
 ```
 
-Core tests cover civil dates, lunar dates, persistence/migration and layout. Native tests show temporary windows and use isolated test data. Version 1.2.1 previously passed 16,690 core assertions, 310 existing native assertions and 716 week-view assertions for the earlier horizontal layout. The vertical week view and the 1.2.7 month/week control were accepted in the local App by the user. Version 1.2.8 was built and package-verified without new automated functional or UI tests; the latest date styling was reviewed through user feedback. Physical multi-monitor/scaling and older systems remain outside full coverage. See [historical validation](release/v1.2.1/MANIFEST.md) and [current release checks](release/v1.2.8/MANIFEST.md).
+Core tests cover civil dates, lunar dates, persistence/migration and layout. Native tests show temporary windows and use isolated test data. Version 1.2.1 previously passed 16,690 core assertions, 310 existing native assertions and 716 week-view assertions for the earlier horizontal layout. The vertical week view and the 1.2.7 month/week control were accepted in the local App by the user. Version 1.2.9 was built and package-verified. Functional and UI testing was left to the user. Physical multi-monitor/scaling and older systems remain outside full coverage. See [historical validation](release/v1.2.1/MANIFEST.md) and [current release checks](release/v1.2.9/MANIFEST.md).
 
 ```text
 Sources/LiteCal/  App lifecycle, floating panels, calendar, editor and storage

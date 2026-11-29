@@ -57,17 +57,31 @@ struct CivilDate: Hashable, Comparable, Codable, CustomStringConvertible {
 }
 
 enum LunarCalendar {
-    static func components(for day: CivilDate) -> DateComponents {
+    static let calendar: Calendar = {
         var calendar = Calendar(identifier: .chinese)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        return calendar
+    }()
+    private static let monthNames = ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月"]
+
+    static func components(for day: CivilDate) -> DateComponents {
         return calendar.dateComponents(in: calendar.timeZone, from: day.date)
     }
 
     static func label(for day: CivilDate) -> String {
         let p = components(for: day)
-        let names = ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月"]
         guard let m = p.month, let d = p.day, (1...12).contains(m), (1...30).contains(d) else { return "" }
-        if d == 1 { return (p.isLeapMonth == true ? "闰" : "") + names[m - 1] }
+        if d == 1 { return (p.isLeapMonth == true ? "闰" : "") + monthNames[m - 1] }
+        return dayName(d)
+    }
+
+    static func recurrenceDate(for day: CivilDate, includeMonth: Bool) -> String {
+        let p = components(for: day)
+        guard let m = p.month, let d = p.day, (1...12).contains(m), (1...30).contains(d) else { return "" }
+        return (includeMonth ? monthNames[m - 1] : "") + dayName(d)
+    }
+
+    private static func dayName(_ d: Int) -> String {
         let digits = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
         if d <= 10 { return "初" + digits[d - 1] }
         if d < 20 { return "十" + digits[d - 11] }

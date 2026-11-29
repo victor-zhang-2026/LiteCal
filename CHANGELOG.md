@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.9 — 2026-11-29
+
+- 每月、每年重复支持选择农历。编辑器按开始日期显示农历规则，已有重复事项默认按公历读取。
+- 同名普通月和闰月各重复一次，农历三十跳过小月。跨日事项按原有持续天数显示。
+- Monthly and yearly events can follow the Chinese lunar calendar. Regular and leap months both qualify, and months missing the chosen day are skipped.
+
 ## 1.2.8 — 2026-11-11
 
 - 新增/编辑表单和重复选择框加高，周视图收窄；月/周标题栏及年月、具体周选择器补悬停底色和完整文字提示。

@@ -2,6 +2,7 @@ import Foundation
 
 enum RepeatFrequency: String, Codable, CaseIterable {
     case none, daily, weekly, monthly, yearly
+    var supportsLunar: Bool { self == .monthly || self == .yearly }
     var title: String {
         switch self {
         case .none: return "不重复"
@@ -13,6 +14,10 @@ enum RepeatFrequency: String, Codable, CaseIterable {
     }
 }
 
+enum RecurrenceCalendar: String, Codable {
+    case gregorian, lunar
+}
+
 struct CalendarEvent: Codable, Identifiable, Equatable {
     var id: UUID
     var startDate: CivilDate
@@ -21,12 +26,14 @@ struct CalendarEvent: Codable, Identifiable, Equatable {
     var createdAt: Date
     var updatedAt: Date
     var recurrence: RepeatFrequency = .none
+    var recurrenceCalendar: RecurrenceCalendar
     // A series keeps one persistent ID; each displayed occurrence also has its own start.
     var occurrenceKey: String { id.uuidString + ":" + startDate.description }
-    private enum CodingKeys: String, CodingKey { case id, startDate, endDate, title, createdAt, updatedAt, recurrence }
-    init(id: UUID, startDate: CivilDate, endDate: CivilDate, title: String, createdAt: Date, updatedAt: Date, recurrence: RepeatFrequency = .none) {
+    private enum CodingKeys: String, CodingKey { case id, startDate, endDate, title, createdAt, updatedAt, recurrence, recurrenceCalendar }
+    init(id: UUID, startDate: CivilDate, endDate: CivilDate, title: String, createdAt: Date, updatedAt: Date, recurrence: RepeatFrequency = .none, recurrenceCalendar: RecurrenceCalendar = .gregorian) {
         self.id = id; self.startDate = startDate; self.endDate = endDate; self.title = title
         self.createdAt = createdAt; self.updatedAt = updatedAt; self.recurrence = recurrence
+        self.recurrenceCalendar = recurrence.supportsLunar ? recurrenceCalendar : .gregorian
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -35,6 +42,7 @@ struct CalendarEvent: Codable, Identifiable, Equatable {
         title = try c.decode(String.self, forKey: .title)
         createdAt = try c.decode(Date.self, forKey: .createdAt); updatedAt = try c.decode(Date.self, forKey: .updatedAt)
         recurrence = try c.decodeIfPresent(RepeatFrequency.self, forKey: .recurrence) ?? .none
+        recurrenceCalendar = recurrence.supportsLunar ? try c.decodeIfPresent(RecurrenceCalendar.self, forKey: .recurrenceCalendar) ?? .gregorian : .gregorian
     }
     var date: CivilDate { startDate }
     var duration: Int { startDate.days(until: endDate) }
@@ -49,6 +57,9 @@ struct CalendarEvent: Codable, Identifiable, Equatable {
         let span = duration
         let minimum = CivilDate(year: 1, month: 1, day: 1)
         let earliest = span >= minimum.days(until: first) ? startDate : max(startDate, first.adding(days: -span))
+        if recurrenceCalendar == .lunar && recurrence.supportsLunar {
+            return lunarOccurrences(from: earliest, through: last, span: span)
+        }
         var index: Int
         switch recurrence {
         case .daily: index = startDate.days(until: earliest)
@@ -67,6 +78,33 @@ struct CalendarEvent: Codable, Identifiable, Equatable {
                 result.append(occurrence)
             }
             index += 1
+        }
+        return result
+    }
+
+    private func lunarOccurrences(from earliest: CivilDate, through last: CivilDate, span: Int) -> [CalendarEvent] {
+        let calendar = LunarCalendar.calendar
+        let anchor = LunarCalendar.components(for: startDate)
+        let lastDate = last.date
+        let maximum = CivilDate(year: 9999, month: 12, day: 31)
+        guard let day = anchor.day, var month = calendar.dateInterval(of: .month, for: earliest.date) else { return [] }
+        var result: [CalendarEvent] = []
+        while month.start <= lastDate {
+            // Each interval is one actual lunar month. A leap month shares its month's number.
+            if recurrence == .monthly || calendar.component(.month, from: month.start) == anchor.month,
+               let candidate = calendar.date(byAdding: .day, value: day - 1, to: month.start),
+               candidate < month.end {
+                let start = CivilDate(candidate, timeZone: calendar.timeZone)
+                if start >= earliest && start <= last && span <= start.days(until: maximum) {
+                    var occurrence = self
+                    occurrence.startDate = start
+                    occurrence.endDate = start.adding(days: span)
+                    result.append(occurrence)
+                }
+            }
+            guard month.end <= lastDate, let next = calendar.dateInterval(of: .month, for: month.end),
+                  next.start >= month.end else { break }
+            month = next
         }
         return result
     }
@@ -167,10 +205,10 @@ final class EventStore {
             $0.element.createdAt == $1.element.createdAt ? $0.offset < $1.offset : $0.element.createdAt < $1.element.createdAt
         }.map(\.element)
     }
-    @discardableResult func save(id: UUID? = nil, title: String, date: CivilDate, recurrence: RepeatFrequency? = nil) throws -> CalendarEvent {
-        try save(id: id, title: title, startDate: date, endDate: date, recurrence: recurrence)
+    @discardableResult func save(id: UUID? = nil, title: String, date: CivilDate, recurrence: RepeatFrequency? = nil, recurrenceCalendar: RecurrenceCalendar? = nil) throws -> CalendarEvent {
+        try save(id: id, title: title, startDate: date, endDate: date, recurrence: recurrence, recurrenceCalendar: recurrenceCalendar)
     }
-    @discardableResult func save(id: UUID? = nil, title: String, startDate: CivilDate, endDate: CivilDate, recurrence: RepeatFrequency? = nil) throws -> CalendarEvent {
+    @discardableResult func save(id: UUID? = nil, title: String, startDate: CivilDate, endDate: CivilDate, recurrence: RepeatFrequency? = nil, recurrenceCalendar: RecurrenceCalendar? = nil) throws -> CalendarEvent {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { throw StoreError.invalid("请输入事项名称。") }
         guard startDate <= endDate else { throw StoreError.invalid("结束日期不能早于开始日期。") }
@@ -180,10 +218,11 @@ final class EventStore {
         if let id {
             guard let i = next.firstIndex(where: { $0.id == id }) else { throw StoreError.invalid("该事项已不存在，请重新打开。") }
             if let recurrence { next[i].recurrence = recurrence }
+            next[i].recurrenceCalendar = next[i].recurrence.supportsLunar ? (recurrenceCalendar ?? next[i].recurrenceCalendar) : .gregorian
             next[i].title = clean; next[i].startDate = startDate; next[i].endDate = endDate; next[i].updatedAt = max(Date(), next[i].createdAt); result = next[i]
         } else {
             let now = Date()
-            result = CalendarEvent(id: UUID(), startDate: startDate, endDate: endDate, title: clean, createdAt: now, updatedAt: now, recurrence: recurrence ?? .none)
+            result = CalendarEvent(id: UUID(), startDate: startDate, endDate: endDate, title: clean, createdAt: now, updatedAt: now, recurrence: recurrence ?? .none, recurrenceCalendar: recurrenceCalendar ?? .gregorian)
             next.append(result)
         }
         try commit(next); return result
